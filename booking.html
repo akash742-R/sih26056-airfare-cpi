@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Checkout & Payment | AirfareCPI India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <nav id="navbar" class="bg-slate-900 border-b border-slate-800"></nav>
+
+  <main class="max-w-3xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold mb-6">Complete Your Booking</h1>
+    <div id="flightSummary" class="bg-slate-900 border border-slate-800 p-5 rounded-xl mb-6"></div>
+
+    <div class="bg-slate-900 border border-slate-800 p-6 rounded-xl space-y-5">
+      <div>
+        <label class="text-xs text-slate-400">Passenger Full Name (as per Govt ID)</label>
+        <input id="passengerName" type="text" required class="w-full mt-1 bg-slate-800 p-3 rounded-lg text-sm" />
+      </div>
+
+      <div>
+        <label class="text-xs text-slate-400">Apply Bank / Card / UPI Offer</label>
+        <select id="offerCode" onchange="recalc()" class="w-full mt-1 bg-slate-800 p-3 rounded-lg text-sm">
+          <option value="NONE">No Offer Applied</option>
+          <option value="HDFCFLY">HDFCFLY — ₹750 Instant Off (HDFC Credit Cards)</option>
+          <option value="SBICARD12">SBICARD12 — ₹600 Off (SBI Cards)</option>
+          <option value="RUPAY500">RUPAY500 — ₹500 Off (RuPay Select / Platinum)</option>
+          <option value="UPIZERO">UPIZERO — ₹350 Off (Zero Convenience Fee on UPI)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="text-xs text-slate-400">Payment Method (Sandbox Mode)</label>
+        <select id="payMethod" class="w-full mt-1 bg-slate-800 p-3 rounded-lg text-sm">
+          <option value="UPI (GPay / PhonePe)">UPI (GPay / PhonePe / Paytm)</option>
+          <option value="Credit / Debit Card">Credit / Debit Card (Visa / RuPay / Mastercard)</option>
+          <option value="NetBanking">Indian NetBanking</option>
+        </select>
+        <input id="payDetail" type="text" placeholder="Enter UPI ID (e.g. name@okaxis) or Last 4 Card Digits"
+          class="w-full mt-2 bg-slate-800 p-3 rounded-lg text-sm" />
+      </div>
+
+      <div class="border-t border-slate-800 pt-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">Final Payable Amount</p>
+          <p id="finalPrice" class="text-2xl font-bold text-emerald-400">--</p>
+        </div>
+        <button onclick="confirmPayment()" class="bg-emerald-600 hover:bg-emerald-500 px-6 py-3 rounded-xl font-bold">
+          Pay & Generate e-Ticket
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    renderNavbar("booking");
+    const user = getUser();
+    const fare = JSON.parse(localStorage.getItem("selected_fare") || "null");
+    if (!user || !fare) window.location.href = "/index.html";
+
+    document.getElementById("passengerName").value = user.name;
+    document.getElementById("flightSummary").innerHTML = `
+      <div class="flex justify-between items-center">
+        <div>
+          <p class="font-bold text-lg">${fare.origin} → ${fare.destination} (${fare.route})</p>
+          <p class="text-xs text-slate-400">${fare.airline} • ${fare.flight_no} • Window: ${fare.window} • Via ${fare.source}</p>
+        </div>
+        <p class="text-xl font-bold">₹${fare.total_fare.toLocaleString("en-IN")}</p>
+      </div>`;
+
+    const DISCOUNTS = { NONE: 0, HDFCFLY: 750, SBICARD12: 600, RUPAY500: 500, UPIZERO: 350 };
+    function recalc() {
+      const code = document.getElementById("offerCode").value;
+      const finalAmt = Math.max(1000, fare.total_fare - DISCOUNTS[code]);
+      document.getElementById("finalPrice").textContent = "₹" + finalAmt.toLocaleString("en-IN");
+    }
+    recalc();
+
+    async function confirmPayment() {
+      const res = await fetch(`${API}/api/book`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_email: user.email,
+          passenger_name: document.getElementById("passengerName").value,
+          fare_id: fare.id,
+          offer_code: document.getElementById("offerCode").value,
+          payment_method: document.getElementById("payMethod").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Booking failed");
+      alert(`Payment Successful! Your PNR is ${data.pnr}`);
+      window.location.href = "/my-trips.html";
+    }
+  </script>
+</body>
+</html>

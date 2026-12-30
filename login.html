@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login | AirfareCPI India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <nav id="navbar" class="bg-slate-900 border-b border-slate-800"></nav>
+
+  <div class="max-w-md mx-auto mt-14 bg-slate-900 border border-slate-800 p-8 rounded-2xl">
+    <h1 class="text-2xl font-bold mb-2">Account Access</h1>
+    <p class="text-xs text-slate-400 mb-6">
+      Demo User: <b>user@demo.com</b> / <b>user123</b><br/>
+      MoSPI Admin: <b>admin@mospi.gov.in</b> / <b>admin123</b>
+    </p>
+
+    <div class="flex gap-2 mb-6">
+      <button onclick="setMode('login')" id="btnLogin" class="flex-1 py-2 rounded-lg bg-blue-600 font-semibold text-sm">Login</button>
+      <button onclick="setMode('register')" id="btnReg" class="flex-1 py-2 rounded-lg bg-slate-800 font-semibold text-sm">Register</button>
+    </div>
+
+    <form id="authForm" class="space-y-4">
+      <input id="nameField" type="text" placeholder="Full Name" class="hidden w-full bg-slate-800 p-3 rounded-lg text-sm" />
+      <input id="email" type="email" required placeholder="Email Address" class="w-full bg-slate-800 p-3 rounded-lg text-sm" />
+      <input id="password" type="password" required placeholder="Password" class="w-full bg-slate-800 p-3 rounded-lg text-sm" />
+      <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded-lg font-bold text-sm">Continue</button>
+    </form>
+    <p id="msg" class="text-xs text-red-400 mt-4"></p>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    renderNavbar("login");
+    let mode = "login";
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById("nameField").classList.toggle("hidden", m === "login");
+      document.getElementById("btnLogin").className = `flex-1 py-2 rounded-lg font-semibold text-sm ${m==='login'?'bg-blue-600':'bg-slate-800'}`;
+      document.getElementById("btnReg").className = `flex-1 py-2 rounded-lg font-semibold text-sm ${m==='register'?'bg-blue-600':'bg-slate-800'}`;
+    }
+
+    document.getElementById("authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const payload = {
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value
+      };
+      if (mode === "register") payload.name = document.getElementById("nameField").value;
+
+      const res = await fetch(`${API}/api/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("msg").textContent = data.detail || "Authentication failed";
+        return;
+      }
+      localStorage.setItem("sih_user", JSON.stringify(data));
+      window.location.href = data.role === "admin" ? "/admin-cpi.html" : "/index.html";
+    };
+  </script>
+</body>
+</html>

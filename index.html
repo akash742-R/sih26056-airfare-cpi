@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AirfareCPI India | Live Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <nav id="navbar" class="bg-slate-900 border-b border-slate-800 sticky top-0 z-50"></nav>
+
+  <main class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Top CPI Banner -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl">
+        <p class="text-xs text-slate-400 uppercase">MoSPI Jevons CPI Index (Base 100)</p>
+        <p id="cpiIndex" class="text-3xl font-bold text-blue-400 mt-1">--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl">
+        <p class="text-xs text-slate-400 uppercase">National Mean Fare</p>
+        <p id="avgFare" class="text-3xl font-bold text-emerald-400 mt-1">--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl">
+        <p class="text-xs text-slate-400 uppercase">Auto-Scraper Status</p>
+        <p id="lastUpdated" class="text-sm font-semibold text-amber-400 mt-2">Connecting...</p>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap gap-3 mb-6 bg-slate-900 p-4 rounded-xl border border-slate-800">
+      <select id="routeFilter" onchange="loadFares()" class="bg-slate-800 px-3 py-2 rounded-lg text-sm">
+        <option value="ALL">All Routes</option>
+        <option value="DEL-BOM">Delhi → Mumbai (DEL-BOM)</option>
+        <option value="BLR-DEL">Bengaluru → Delhi (BLR-DEL)</option>
+        <option value="MAA-BOM">Chennai → Mumbai (MAA-BOM)</option>
+        <option value="CJB-MAA">Coimbatore → Chennai (CJB-MAA)</option>
+        <option value="HYD-BLR">Hyderabad → Bengaluru (HYD-BLR)</option>
+      </select>
+      <select id="windowFilter" onchange="loadFares()" class="bg-slate-800 px-3 py-2 rounded-lg text-sm">
+        <option value="ALL">All Purchase Windows</option>
+        <option value="T+1">T+1 (Tomorrow)</option>
+        <option value="T+7">T+7 Days</option>
+        <option value="T+15">T+15 Days</option>
+        <option value="T+30">T+30 Days</option>
+        <option value="T+45">T+45 Days</option>
+      </select>
+      <span class="ml-auto text-xs text-slate-400 self-center">Auto-refreshes from backend every 15s</span>
+    </div>
+
+    <!-- Live Table -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-800/70 text-slate-300 uppercase text-xs">
+          <tr>
+            <th class="p-4">Route</th>
+            <th class="p-4">Airline / Flight</th>
+            <th class="p-4">Source</th>
+            <th class="p-4">Window</th>
+            <th class="p-4">Base + Taxes</th>
+            <th class="p-4">Total Fare</th>
+            <th class="p-4 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="fareTable" class="divide-y divide-slate-800"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    renderNavbar("home");
+
+    async function loadFares() {
+      const route = document.getElementById("routeFilter").value;
+      const win = document.getElementById("windowFilter").value;
+
+      const [fareRes, cpiRes] = await Promise.all([
+        fetch(`${API}/api/fares?route=${route}&window=${win}`).then(r => r.json()),
+        fetch(`${API}/api/cpi-summary`).then(r => r.json())
+      ]);
+
+      document.getElementById("cpiIndex").textContent = cpiRes.jevons_index;
+      document.getElementById("avgFare").textContent = "₹" + cpiRes.avg_fare.toLocaleString("en-IN");
+      document.getElementById("lastUpdated").textContent = "Live • Synced at " + cpiRes.last_updated;
+
+      document.getElementById("fareTable").innerHTML = fareRes.fares.map(f => `
+        <tr class="hover:bg-slate-800/50">
+          <td class="p-4 font-semibold">${f.origin} → ${f.destination} <span class="text-xs text-slate-400">(${f.route})</span></td>
+          <td class="p-4">${f.airline} <span class="text-xs text-slate-400">${f.flight_no}</span></td>
+          <td class="p-4 text-xs text-blue-300">${f.source}</td>
+          <td class="p-4"><span class="bg-slate-800 px-2 py-1 rounded text-xs">${f.window}</span></td>
+          <td class="p-4 text-slate-400 text-xs">₹${f.base_fare} + ₹${f.taxes}</td>
+          <td class="p-4 font-bold text-emerald-400">₹${f.total_fare.toLocaleString("en-IN")}</td>
+          <td class="p-4 text-right">
+            <button onclick='startBooking(${JSON.stringify(f)})'
+              class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+              Book Now
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function startBooking(fare) {
+      localStorage.setItem("selected_fare", JSON.stringify(fare));
+      if (!getUser()) {
+        alert("Please login first to book your ticket.");
+        window.location.href = "/login.html";
+      } else {
+        window.location.href = "/booking.html";
+      }
+    }
+
+    loadFares();
+    setInterval(loadFares, 15000); // Continuously pulls latest backend prices
+  </script>
+</body>
+</html>
